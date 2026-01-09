@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إختبار مستحدثات تكنولوجيا التعليم</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        :root {
+            --light-blue: #e1f5fe;
+            --border-blue: #0288d1;
+            --success-green: #2ecc71;
+            --danger-red: #e74c3c;
+            --bg-image: url('https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?q=80&w=2070');
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            background: var(--bg-image) no-repeat center center fixed;
+            background-size: cover;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* شاشة الدخول المصغرة */
+        #login-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6); /* تعتيم الخلفية لإبراز الصندوق */
+            z-index: 2000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .login-box {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            width: 350px; /* حجم أصغر لظهور الخلفية */
+            text-align: center;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+
+        #game-container {
+            background: rgba(255, 255, 255, 0.96);
+            width: 98vw;
+            height: 92vh;
+            border-radius: 25px;
+            display: flex;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* شاشة الأسئلة (اليمين) */
+        .main-quiz-area {
+            flex: 3;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            background: url('https://www.transparenttextures.com/patterns/grid-me.png'), #fff;
+            border-left: 5px solid #f0f0f0;
+        }
+
+        .sidebar {
+            flex: 1;
+            background: #f8f9fa;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* البدائل في صفين */
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin: 25px 0;
+        }
+
+        .option-card {
+            background: var(--light-blue);
+            border: 2px solid var(--border-blue);
+            padding: 18px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-weight: 700;
+            transition: 0.3s;
+            text-align: center;
+            font-size: 1.1rem;
+        }
+
+        .option-card:hover { background: #b3e5fc; transform: translateY(-3px); }
+        .option-card.selected-correct { background: var(--success-green) !important; color: white; border-color: #27ae60; }
+        .option-card.selected-wrong { background: var(--danger-red) !important; color: white; border-color: #c0392b; }
+
+        .nav-btn {
+            padding: 12px 40px;
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-weight: 900;
+            cursor: pointer;
+            font-size: 1.2rem;
+        }
+        #prev-btn { background: var(--danger-red); }
+        #next-btn { background: var(--success-green); }
+
+        .dots-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-top: 15px;
+        }
+        .dot {
+            width: 32px; height: 32px; background: #ddd; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.8rem;
+        }
+        .dot.answered-correct { background: var(--success-green); color: white; }
+        .dot.answered-wrong { background: var(--danger-red); color: white; }
+        .dot.active { border: 3px solid var(--border-blue); background: #fff; }
+
+        .hidden { display: none !important; }
+        
+        input[type="text"] {
+            padding: 12px; width: 90%; margin-bottom: 20px; border-radius: 8px; border: 1px solid #ccc; font-family: 'Cairo';
+        }
+
+        .leaderboard-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+        .leaderboard-table th { background: var(--border-blue); color: white; padding: 8px; }
+        .leaderboard-table td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <audio id="bg-music" loop><source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3" type="audio/mpeg"></audio>
+    <audio id="correct-snd" src="https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3"></audio>
+    <audio id="wrong-snd" src="https://assets.mixkit.co/active_storage/sfx/2003/2003-preview.mp3"></audio>
+
+    <div id="login-screen">
+        <div class="login-box">
+            <h2 style="color:var(--border-blue); margin-top:0;">تسجيل الدخول</h2>
+            <p style="font-size:0.9rem; color:#666;">اختبار المستحدثات التكنولوجية</p>
+            <input type="text" id="username" placeholder="أدخل اسمك الكامل">
+            <div style="margin-bottom:20px;">
+                <input type="checkbox" id="music-pref" checked> <label>تفعيل الموسيقى</label>
+            </div>
+            <button class="nav-btn" style="background:var(--border-blue); width:100%;" onclick="initGame()">ابدأ الآن</button>
+        </div>
+    </div>
+
+    <div id="game-container" class="hidden">
+        <div class="main-quiz-area">
+            <div id="quiz-header">
+                <h3 id="question-number" style="color:var(--border-blue); margin:0;">السؤال 1 من 30</h3>
+                <h2 id="question-text" style="min-height: 80px; margin: 15px 0;">جاري تحميل السؤال...</h2>
+            </div>
+            <div class="options-grid" id="options-container"></div>
+            <div style="display: flex; justify-content: space-between; margin-top: auto;">
+                <button id="prev-btn" class="nav-btn" onclick="nav(-1)">السابق</button>
+                <button id="next-btn" class="nav-btn" onclick="nav(1)">التالي</button>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <h3>المؤقت</h3>
+            <div id="timer" style="font-size:2.2rem; color:var(--danger-red); font-weight:900;">20:00</div>
+            <hr style="width:100%">
+            <div class="dots-grid" id="dots-container"></div>
+            <div id="score-live" style="margin-top:auto; font-size:1.1rem; font-weight:bold;">الدرجة: 0 / 30</div>
+        </div>
+    </div>
+
+    <div id="result-screen" class="hidden" style="position:absolute; inset:0; background:white; z-index:3000; overflow-y:auto; padding:20px; display:flex; flex-direction:column; align-items:center;">
+        <div id="pdf-content" style="padding:30px; border:8px double var(--border-blue); width:80%; text-align:center; background:#fff;">
+            <h1 style="color:var(--border-blue)">تقرير النتيجة النهائي</h1>
+            <p>اسم الطالب: <span id="res-name" style="font-weight:bold; border-bottom:1px solid;"></span></p>
+            <h1 id="res-score" style="font-size:4rem; color:var(--success-green); margin:10px 0;">0 / 30</h1>
+            <p id="res-date"></p>
+        </div>
+        <div style="margin:20px;">
+            <button class="nav-btn" style="background:#333;" onclick="downloadPDF()">تحميل PDF</button>
+            <button class="nav-btn" style="background:var(--border-blue);" onclick="location.reload()">إعادة الاختبار</button>
+        </div>
+        <h3 style="color:var(--border-blue)">🏆 لوحة الصدارة</h3>
+        <table class="leaderboard-table" style="width:80%;">
+            <thead><tr><th>المركز</th><th>الاسم</th><th>الدرجة</th></tr></thead>
+            <tbody id="leaderboard-body"></tbody>
+        </table>
+    </div>
+
+    <script>
+        // 30 سؤالاً من محتوى الفصل الثالث
+        const rawQuestions = [
+            { q: "المستحدثات التكنولوجية هي كل ما هو جديد في مجال تكنولوجيا التعليم من أجهزة أو:", a: ["أدوات يدوية", "فلسفات قديمة", "مواد تعليمية أو عمليات", "طرق تدريس ورقية"], c: 2 },
+            { q: "من مبررات توظيف التقنية مواجهة 'أزمة الانفجار المعرفي' التي تعني:", a: ["قلة المعلومات", "التدفق الهائل للمعلومات", "صعوبة الطباعة", "إلغاء المناهج"], c: 1 },
+            { q: "تكنولوجيا تدمج بين الواقع الحقيقي والبيئة الافتراضية في الوقت الحقيقي:", a: ["الواقع المعزز", "الراديو", "الواقع المدمج فقط", "التلفاز"], c: 0 },
+            { q: "إنترنت الأشياء (IoT) يسمح للأجهزة المختلفة بـ:", a: ["العمل بدون طاقة", "التواصل وتبادل البيانات تلقائياً", "استبدال المعلم كلياً", "تحسين خط الطالب"], c: 1 },
+            { q: "خاصية 'التفاعلية' تعني وجود اتصال ثنائي بين:", a: ["المعلم والمدير", "المتعلم والوسيط التكنولوجي", "المدرسة والوزارة", "الطلاب فقط"], c: 1 },
+            { q: "التفريد (Individualization) يهدف إلى مراعاة:", a: ["مساحة الفصل", "الفروق الفردية للمتعلمين", "رغبة المعلم", "ميزانية الدولة"], c: 1 },
+            { q: "استخدام ميكانيكية الألعاب في مواقف غير تعليمية لزيادة التفاعل يسمى:", a: ["التلعيب (Gamification)", "اللعب العشوائي", "الواقع الافتراضي", "الحوسبة"], c: 0 },
+            { q: "الحوسبة السحابية توفر الوصول للملفات من:", a: ["جهاز واحد فقط", "أي مكان عبر الإنترنت", "المكتبة فقط", "الأقراص المرنة"], c: 1 },
+            { q: "بيئة غامرة ثلاثية الأبعاد تنقل المتعلم لعالم تخيلي تماماً:", a: ["الواقع الافتراضي", "الصور الفوتوغرافية", "الكتب المصورة", "الإذاعة"], c: 0 },
+            { q: "دور المعلم الحديث مع المستحدثات هو:", a: ["ملقن للمعلومات", "ميسر ومصمم لبيئات التعلم", "ناقل للمنهج فقط", "مراقب هدوء"], c: 1 },
+            { q: "من خصائص المستحدثات 'الكونية' التي تعني الانفتاح على:", a: ["المصادر المحلية فقط", "مصادر المعلومات عالمياً", "الكتب الورقية", "الإذاعة"], c: 1 },
+            { q: "المنظومات الخبيرة (Expert Systems) تحاكي في عملها ذكاء:", a: ["الآلات البسيطة", "الخبير البشري", "الحيوانات", "الأطفال"], c: 1 },
+            { q: "خاصية تسمح للمتعلم بالتحكم في معدل عرض المادة تسمى:", a: ["التنوع", "الخطو الذاتي", "الجمود", "المركزية"], c: 1 },
+            { q: "تسمح 'الفصول الافتراضية' باللقاء بين المعلم والطلاب بشكل:", a: ["متزامن أو غير متزامن", "مستحيل", "ورقي فقط", "داخل المعمل فقط"], c: 0 },
+            { q: "من مبررات التقنية مواجهة أزمة 'التجديد التربوي' المتمثلة في:", a: ["جودة الخريجين", "ضعف مخرجات النظام التعليمي", "قوة المناهج", "كثرة الأبحاث"], c: 1 },
+            { q: "خاصية 'التكاملية' تعني أن مكونات المستحدث التكنولوجي:", a: ["منفصلة", "تعمل كنظام واحد متكامل", "تستخدم مرة واحدة", "مستقلة"], c: 1 },
+            { q: "من تحديات إنترنت الأشياء التي ذكرها المستند:", a: ["انتهاك الخصوصية", "سهولة الاستخدام", "قلة التكلفة", "كثرة النوم"], c: 0 },
+            { q: "التعلم النقال (M-Learning) يعتمد على استخدام:", a: ["الحواسيب الكبيرة", "الأجهزة المحمولة واللاسلكية", "التلفاز", "المذياع"], c: 1 },
+            { q: "خاصية 'الإتاحة' تعني توفير المعلومات:", a: ["في وقت محدد فقط", "حسب الطلب بسهولة", "للمعلمين فقط", "بشكل ورقي"], c: 1 },
+            { q: "يتحول دور المتعلم في ظل المستحدثات من متلقي سلبي إلى:", a: ["مشاهد", "مشارك نشط وإيجابي", "مستمع فقط", "غائب"], c: 1 },
+            { q: "وفقاً لـ (خميس 2003)، المستحدث التكنولوجي هو فكرة تعتبر:", a: ["قديمة", "جديدة من وجهة نظر المتبني لها", "ثابتة", "غير فعالة"], c: 1 },
+            { q: "تطبيق (Aurasma) هو مثال شهير لتقنية:", a: ["الواقع المعزز", "المنظومات الخبيرة", "الراديو", "السبورة"], c: 0 },
+            { q: "الذكاء الاصطناعي في التعليم يساعد في تقديم:", a: ["تعليم موحد", "تعليم مخصص لكل طالب", "تعليم ورقي", "لا يفيد"], c: 1 },
+            { q: "من الآثار الإيجابية للتقنية تغير معيار الناتج التعليمي ليصبح:", a: ["الكم", "الجودة والإتقان", "الحفظ", "السرعة"], c: 1 },
+            { q: "يعد 'الخطو الذاتي' من مميزات المستحدثات التي تراعي:", a: ["سرعة المعلم", "سرعة المتعلم الخاصة", "مساحة الفصل", "وقت الحصة"], c: 1 },
+            { q: "خاصية 'التنوع' في المستحدثات تعني توفير:", a: ["بديل واحد", "بدائل وخيارات تعليمية متعددة", "كتاب واحد", "طريقة إلقاء واحدة"], c: 1 },
+            { q: "المستحدثات التكنولوجية تساعد في التغلب على مشكلة:", a: ["الأعداد الكبيرة من الطلاب", "صغر الملاعب", "لون الجدران", "رواتب المعلمين"], c: 0 },
+            { q: "من مبررات استخدام التقنية 'الانفجار السكاني' الذي أدى لـ:", a: ["قلة الطلاب", "زيادة الطلب على التعليم", "إلغاء الجامعات", "وفرة المعلمين"], c: 1 },
+            { q: "التكنولوجيا التي استخدمتها جامعة الملك عبد العزيز في التدريب:", a: ["الواقع المعزز", "الراديو", "السينما", "الكتب"], c: 0 },
+            { q: "الهدف من توظيف المستحدثات هو رفع كفاءة العملية:", a: ["الإدارية فقط", "التعليمية والتعلمية", "التجارية", "الرياضية"], c: 1 }
+        ];
+
+        let quizData = [];
+        let currentIdx = 0;
+        let score = 0;
+        let userAnswers = [];
+        let timeLeft = 20 * 60;
+        let timer;
+
+        function shuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function initGame() {
+            const name = document.getElementById('username').value;
+            if(!name) return alert("يرجى إدخال اسمك");
+            if(document.getElementById('music-pref').checked) document.getElementById('bg-music').play();
+
+            quizData = shuffle([...rawQuestions]).map(item => {
+                const correctT = item.a[item.c];
+                const shuffledA = shuffle([...item.a]);
+                return { q: item.q, a: shuffledA, c: shuffledA.indexOf(correctT) };
+            });
+
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('game-container').classList.remove('hidden');
+            userAnswers = new Array(quizData.length).fill(null);
+            initDots(); renderQuestion(); startTimer();
+        }
+
+        function initDots() {
+            const container = document.getElementById('dots-container');
+            container.innerHTML = '';
+            quizData.forEach((_, i) => {
+                const d = document.createElement('div');
+                d.className = 'dot'; d.id = `dot-${i}`; d.innerText = i+1;
+                container.appendChild(d);
+            });
+        }
+
+        function renderQuestion() {
+            const q = quizData[currentIdx];
+            document.getElementById('question-number').innerText = `السؤال ${currentIdx+1} من 30`;
+            document.getElementById('question-text').innerText = q.q;
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            
+            q.a.forEach((opt, i) => {
+                const card = document.createElement('div');
+                card.className = 'option-card'; card.innerText = opt;
+                if(userAnswers[currentIdx] !== null) {
+                    if(i === q.c) card.classList.add('selected-correct');
+                    if(i === userAnswers[currentIdx] && i !== q.c) card.classList.add('selected-wrong');
+                } else { card.onclick = () => check(i); }
+                container.appendChild(card);
+            });
+            document.querySelectorAll('.dot').forEach(d => d.classList.remove('active'));
+            document.getElementById(`dot-${currentIdx}`).classList.add('active');
+        }
+
+        function check(idx) {
+            userAnswers[currentIdx] = idx;
+            const isCorrect = idx === quizData[currentIdx].c;
+            const dot = document.getElementById(`dot-${currentIdx}`);
+            if(isCorrect) { score++; dot.className = 'dot answered-correct'; document.getElementById('correct-snd').play(); }
+            else { dot.className = 'dot answered-wrong'; document.getElementById('wrong-snd').play(); }
+            document.getElementById('score-live').innerText = `الدرجة: ${score} / 30`;
+            renderQuestion();
+        }
+
+        function nav(dir) {
+            currentIdx += dir;
+            if(currentIdx < 0) currentIdx = 0;
+            if(currentIdx >= quizData.length) return end();
+            renderQuestion();
+        }
+
+        function startTimer() {
+            timer = setInterval(() => {
+                timeLeft--;
+                let m = Math.floor(timeLeft/60), s = timeLeft%60;
+                document.getElementById('timer').innerText = `${m}:${s<10?'0'+s:s}`;
+                if(timeLeft <= 0) end();
+            }, 1000);
+        }
+
+        function end() {
+            clearInterval(timer);
+            document.getElementById('game-container').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('res-name').innerText = document.getElementById('username').value;
+            document.getElementById('res-score').innerText = `${score} / 30`;
+            document.getElementById('res-date').innerText = new Date().toLocaleDateString('ar-EG');
+            updateBoard();
+        }
+
+        function updateBoard() {
+            let board = JSON.parse(localStorage.getItem('eduBoard30_v2') || '[]');
+            board.push({ n: document.getElementById('username').value, s: score });
+            board.sort((a,b) => b.s - a.s);
+            board = board.slice(0, 5);
+            localStorage.setItem('eduBoard30_v2', JSON.stringify(board));
+            document.getElementById('leaderboard-body').innerHTML = board.map((item, i) => `<tr><td>${i+1}</td><td>${item.n}</td><td>${item.s}</td></tr>`).join('');
+        }
+
+        function downloadPDF() {
+            const element = document.getElementById('pdf-content');
+            html2pdf().from(element).save('النتيجة.pdf');
+        }
+    </script>
+</body>
+</html>
